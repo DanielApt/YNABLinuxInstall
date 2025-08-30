@@ -125,9 +125,8 @@ if ($INSTALL_MODE eq 'YNAB' && (!$YNAB_WINDOWS || !-s $YNAB_WINDOWS)) {
 if ($INSTALL_MODE eq 'DOWNLOAD') {
   print "\nDownloading the most current version of YNAB4...\n";
   # Setting some variables to use through the various download options
+  my $DOWNLOAD_URL = "https://web.archive.org/web/20191101020058/http://classic.youneedabudget.com/";
   my $DOWNLOAD_LOCATION = "/tmp/ynab4_installer.exe";
-  my $UPDATE_PAGE = "http://www.youneedabudget.com/dev/ynab4/liveCaptive/Win/update.xml";
-  my $UPDATE_LOCATION = "/tmp/ynab4_update.xml";
 
   # Check to see if the LWP::Simple perl module is installed
   eval("use LWP::Simple;");
@@ -135,34 +134,15 @@ if ($INSTALL_MODE eq 'DOWNLOAD') {
     # If LWP::Simple is not installed, let's try wget
     my $WGET = '/usr/bin/wget';
     if (-x $WGET) {
-      # If wget is installed, let's download the update page,
-      system($WGET, '-O', $UPDATE_LOCATION, $UPDATE_PAGE);
-      my $UPDATE_DATA = &save_file_data($UPDATE_LOCATION);
-      # look through the xml to find the download url and md5sum,
-      my ($CURRENT_VERSION, $INSTALLER_URL, $GIVEN_MD5) = &find_version_url_and_md5($UPDATE_DATA, $DOWNLOAD_LOCATION);
-      # quit if the current version is the same as the installed version
-      mydie "It looks like you already have the latest version of YNAB4 installed: $CURRENT_VERSION" unless &compare_versions($CURRENT_VERSION);
-      # download the installer,
-      system($WGET, '-O', $DOWNLOAD_LOCATION, $INSTALLER_URL);
-      # and check to make sure that the file we downloaded matches the md5 that YNAB gave us
-      &validate_download($GIVEN_MD5, $DOWNLOAD_LOCATION);
+      system($WGET, '-O', $DOWNLOAD_LOCATION, $DOWNLOAD_URL);
     }
 
     else {
       # If wget is not installed, let's try curl
       my $CURL = '/usr/bin/curl';
       if (-x $CURL) {
-        # If curl is installed, let's download the update page,
-        system($CURL, '-o', $UPDATE_LOCATION, $UPDATE_PAGE);
-        my $UPDATE_DATA = &save_file_data($UPDATE_LOCATION);
-        # look through the xml to find the download url and md5sum,
-        my ($CURRENT_VERSION, $INSTALLER_URL, $GIVEN_MD5) = &find_version_url_and_md5($UPDATE_DATA, $DOWNLOAD_LOCATION);
-        # quit if the current version is the same as the installed version
-        mydie "It looks like you already have the latest version of YNAB4 installed: $CURRENT_VERSION" unless &compare_versions($CURRENT_VERSION);
-        # download the installer,
-        system($CURL, '-o', $DOWNLOAD_LOCATION, $INSTALLER_URL);
-        # and check to make sure that the file we downloaded matches the md5 that YNAB gave us
-        &validate_download($GIVEN_MD5, $DOWNLOAD_LOCATION);
+        # If curl is installed, let's download installer
+        system($CURL, '-o', $DOWNLOAD_LOCATION, $DOWNLOAD_URL);
       }
 
       else {
@@ -179,16 +159,8 @@ if ($INSTALL_MODE eq 'DOWNLOAD') {
   }
 
   else {
-    # LWP::Simple is installed, let's download the update page,
-    my $UPDATE_DATA = get($UPDATE_PAGE);
-    # look through the xml to find the download url and md5sum,
-    my ($CURRENT_VERSION, $INSTALLER_URL, $GIVEN_MD5) = &find_version_url_and_md5($UPDATE_DATA, $DOWNLOAD_LOCATION);
-    # quit if the current version is the same as the installed version
-    mydie "It looks like you already have the latest version of YNAB4 installed: $CURRENT_VERSION" unless &compare_versions($CURRENT_VERSION);
-    # download the installer,
-    getstore($INSTALLER_URL, $DOWNLOAD_LOCATION);
-    # and check to make sure that the file we downloaded matches the md5 that YNAB gave us
-    &validate_download($GIVEN_MD5, $DOWNLOAD_LOCATION);
+    # LWP::Simple is installed, let's download the installer
+    getstore($DOWNLOAD_URL, $DOWNLOAD_LOCATION);
   }
 }
 
@@ -390,22 +362,6 @@ sub save_file_data ($) {
   my $UPDATE_DATA = <DATA>;
   close DATA;
   return $UPDATE_DATA;
-}
-
-sub find_version_url_and_md5 ($\@) {
-  # Get the update information and name of the download file
-  my ($DATA, $FILE_LOCATION) = @_;
-  $DATA =~ /<version>(.*)<\/version>/g;
-  # Find the current version number
-  my $VERSION = $1;
-  $DATA =~ /<url>(.*)<\/url>/g;
-  # Find the installer URL
-  my $URL = $1;
-  $DATA =~ /<md5>(.*)<\/md5>/g;
-  # Find the MD5 and store it
-  my $MD5SUM = $1;
-  # Return both
-  return ($VERSION, $URL, $MD5SUM);
 }
 
 sub validate_download ($\@) {
